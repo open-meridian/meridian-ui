@@ -346,6 +346,51 @@ test("om-instrument-picker brings a chosen candidate in at bring-in, by keyboard
   assert.match(p.querySelector('[role="status"]').textContent, /SPDR S&P 500 ETF Trust \(SPY\) chosen/);
 });
 
+// 0.17.1: the platform's ID, an `open_meridian` identifier, is kept in the
+// data and never shown: not in a row, not in the chip, not in what is said.
+const SPY_OM = { ...SPY, identifiers: [{ scheme: "open_meridian", value: "INS-01SPY", source: "" }, { scheme: "ticker", value: "SPY", source: "" }] };
+const BARE_OM = { ...SPY, description: "", identifiers: [{ scheme: "open_meridian", value: "INS-01BARE", source: "" }] };
+
+test("om-instrument-picker never shows an open_meridian identifier, and keeps it in the data", async () => {
+  const p = mount('<om-instrument-picker src="search" bring-in="instruments/bring-in"></om-instrument-picker>');
+  globalThis.fetch = async (url, init) => {
+    if (!init || init.method !== "POST") return new Response(JSON.stringify({ results: [SPY_OM, BARE_OM] }), { status: 200 });
+    const { candidate } = JSON.parse(init.body);
+    return new Response(JSON.stringify({ instrument: { ...candidate, candidate: undefined, instrument_id: candidate.identifiers[0].value } }), { status: 200 });
+  };
+  await p.search("spy");
+  const options = p.querySelectorAll('[role="option"]');
+  assert.equal(options.length, 2);
+  for (const o of options) assert.doesNotMatch(o.textContent, /open_meridian|INS-/, "no open_meridian identifier in a row");
+  assert.match(options[0].querySelector(".om-picker-ids").textContent, /^ticker:SPY$/);
+  assert.equal(options[1].querySelector(".om-picker-ids").textContent, "");
+  assert.equal(options[1].querySelector(".om-picker-name").textContent, "An instrument", "a row without a name is never blank");
+  let chosen = null;
+  p.addEventListener("om-select", (e) => (chosen = e.detail.instrument));
+  const input = p.querySelector('input[role="combobox"]');
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  await settle();
+  assert.equal(p.value, "INS-01SPY");
+  assert.deepEqual(chosen.identifiers, SPY_OM.identifiers, "the identifier is kept in the data");
+  assert.equal(p.querySelector(".chip > span").textContent, "SPDR S&P 500 ETF Trust (SPY)");
+  assert.doesNotMatch(p.querySelector('[role="status"]').textContent, /open_meridian|INS-/);
+  await p.search("spy");
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  await settle();
+  assert.equal(p.value, "INS-01BARE");
+  assert.equal(p.querySelector(".chip > span").textContent, "An instrument");
+  assert.doesNotMatch(p.querySelector('[role="status"]').textContent, /open_meridian|INS-/);
+});
+
+test("om-instrument-picker without a bring-in hook lists a held record's identifiers without open_meridian", async () => {
+  const p = mount('<om-instrument-picker src="search"></om-instrument-picker>');
+  stubFetch({ results: [{ ...AAPL, identifiers: [{ scheme: "open_meridian", value: "INS-3f1c9a02", source: "" }, ...AAPL.identifiers] }] });
+  await p.search("aapl");
+  const ids = p.querySelector('[role="option"] .om-picker-ids').textContent;
+  assert.equal(ids, "INS-3f1c9a02  ticker:AAPL", "the record's ID as before, its identifiers without open_meridian");
+});
+
 test("om-instrument-picker's bringIn hook is called, and a refusal leaves no value and says why", async () => {
   const p = mount('<om-instrument-picker src="search"></om-instrument-picker>');
   const asked = [];

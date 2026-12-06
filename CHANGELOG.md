@@ -4,6 +4,10 @@ What each release of the kit adds. A 0.x release only adds: nothing is
 removed or renamed. Releases before 0.13.0 are described in the README's
 opening and in each release's commit ("Kit 0.12.0: …").
 
+## 0.17.1
+
+- An instrument's `open_meridian` identifier is no longer shown in the picker's and entry grid's matches or used as its label; it stays in the record.
+
 ## 0.17.0
 
 Things to open, and a status in a word. For the dashboard's home and its

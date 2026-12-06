@@ -72,21 +72,29 @@ export async function bringInstrumentIn(url, candidate, { signal } = {}) {
   return held;
 }
 
-/** An instrument's identifiers on one line (`ticker:AAPL  isin:…`) and what
- * it is (`equity · USD · XNAS`). */
+/** The identifiers a person is shown (0.17.1): every one but the platform's
+ * own ID, an `open_meridian` identifier, which stays in the record for
+ * matching and choosing and is never displayed. */
+function shownIdentifiers(inst) {
+  return ((inst && inst.identifiers) || []).filter((i) => i && i.scheme !== "open_meridian");
+}
+
+/** An instrument's identifiers on one line (`ticker:AAPL  isin:…`), never
+ * an `open_meridian` one (0.17.1), and what it is (`equity · USD · XNAS`). */
 export function describeInstrument(inst) {
-  const ids = (inst.identifiers || []).map((i) => `${i.scheme}:${i.value}`).join("  ");
+  const ids = shownIdentifiers(inst).map((i) => `${i.scheme}:${i.value}`).join("  ");
   const meta = [inst.asset_class, inst.currency, inst.exchange_mic].filter(Boolean).join(" · ");
   return { ids, meta };
 }
 
 /** What a person reads for a chosen instrument (0.15.0): its name, and in
- * brackets its ticker -- else its first identifier's value -- with its
+ * brackets its ticker -- else its first shown identifier's value -- with its
  * exchange's MIC where known (`Apple Inc. (AAPL · XNAS)`,
  * `SPDR S&P 500 ETF Trust (SPY)`). Never the record's ID: a record with no
- * name is named by its ticker. */
+ * name is named by its ticker, and an `open_meridian` identifier is never
+ * taken (0.17.1). */
 export function instrumentLabel(inst) {
-  const ids = (inst && inst.identifiers) || [];
+  const ids = shownIdentifiers(inst);
   const ticker = ids.find((i) => i && i.scheme === "ticker" && i.value);
   const code = (ticker || ids.find((i) => i && i.value) || {}).value || "";
   const mic = /^[A-Z0-9]{4}$/.test(inst.exchange_mic || "") ? inst.exchange_mic : ticker && /^[A-Z0-9]{4}$/.test(ticker.source || "") ? ticker.source : "";
@@ -108,7 +116,9 @@ export function instrumentOption(inst, id, selected, { ids: showId = true } = {}
   const { ids, meta } = describeInstrument(inst);
   const name = document.createElement("span");
   name.className = "om-picker-name";
-  name.textContent = inst.description || inst.instrument_id;
+  // Without the ID (0.17.1), a record with no name is named as its label
+  // names it, never blank and never by an `open_meridian` identifier.
+  name.textContent = inst.description || (showId ? inst.instrument_id : instrumentLabel(inst));
   const m = document.createElement("span");
   m.className = "om-picker-meta";
   m.textContent = meta;

@@ -14,7 +14,7 @@ It is framework-free: CSS and custom elements, used the same way from plain
 HTML, React, Vue or Svelte. It has no runtime dependencies and loads nothing
 from anywhere but itself. The design is meridian-design's
 `spec/plugin-pages-share-one-kit.md`, and its role pages' parts
-`spec/plugin-pages-follow-their-role.md`. This is release 0.17.0; the guide to
+`spec/plugin-pages-follow-their-role.md`. This is release 0.17.1; the guide to
 building a plugin's page with it is at
 [open-meridian.dev](https://open-meridian.dev/how-to/build-a-plugin-page/).
 
@@ -552,6 +552,8 @@ answer may also carry candidates, results the page does not hold, each marked
 `"candidate": true` with an empty `instrument_id` and the rest of its fields
 as a held result's; without one, they are dropped, as before. Held results and
 candidates are one list, read alike: the record's ID is shown for neither.
+Since 0.17.1 an `open_meridian` identifier, the platform's ID, is never shown
+in a match or a label; it stays in the record the picker answers with.
 Choosing a candidate (by keyboard or a click) calls the hook, and until it
 resolves to the instrument the page now holds, the chip says it is being
 brought in (`aria-busy`), the picker's value is empty and the control is
