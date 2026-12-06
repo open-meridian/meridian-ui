@@ -382,3 +382,14 @@ test("a held record without a name is named by its ticker, never its ID", async 
   assert.equal(instrumentLabel({ instrument_id: "INS-2", description: "US Treasury 4.25% 2034", identifiers: [{ scheme: "cusip", value: "91282CKQ3" }] }), "US Treasury 4.25% 2034 (91282CKQ3)");
   assert.equal(instrumentLabel({ instrument_id: "INS-3", description: "", identifiers: [] }), "An instrument");
 });
+
+test("an open_meridian identifier is never a label: the next identifier, else the no-name text", async () => {
+  const { instrumentLabel, describeInstrument } = await import("../src/lib/instruments.js");
+  const om = { scheme: "open_meridian", value: "INS-01KQ7ZQ0", source: "" };
+  assert.equal(instrumentLabel({ instrument_id: "", candidate: true, description: "", identifiers: [om] }), "An instrument");
+  assert.equal(instrumentLabel({ instrument_id: "INS-01KQ7ZQ0", description: "", identifiers: [om, { scheme: "ticker", value: "SPY", source: "" }] }), "SPY");
+  assert.equal(instrumentLabel({ instrument_id: "INS-01KQ7ZQ0", description: "SPDR S&P 500 ETF Trust", identifiers: [om, { scheme: "ticker", value: "SPY", source: "" }] }), "SPDR S&P 500 ETF Trust (SPY)");
+  assert.equal(instrumentLabel({ instrument_id: "", candidate: true, description: "US Treasury 4.25% 2034", identifiers: [om, { scheme: "cusip", value: "91282CKQ3" }] }), "US Treasury 4.25% 2034 (91282CKQ3)");
+  assert.equal(describeInstrument({ identifiers: [om, { scheme: "ticker", value: "SPY" }, { scheme: "isin", value: "US78462F1030" }] }).ids, "ticker:SPY  isin:US78462F1030");
+  assert.equal(describeInstrument({ identifiers: [om] }).ids, "");
+});
