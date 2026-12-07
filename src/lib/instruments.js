@@ -72,15 +72,20 @@ export async function bringInstrumentIn(url, candidate, { signal } = {}) {
   return held;
 }
 
-/** The identifiers a person is shown (0.17.1): every one but the platform's
- * own ID, an `open_meridian` identifier, which stays in the record for
- * matching and choosing and is never displayed. */
+/** The record IDs carried as identifiers, never shown: the platform's own ID
+ * (`open_meridian`, 0.17.1) and the deployment's ID kept for life
+ * (`open_meridian_local`, an LCL- ID, 0.17.2). */
+const RECORD_ID_SCHEMES = new Set(["open_meridian", "open_meridian_local"]);
+
+/** The identifiers a person is shown: every one but a record ID, which stays
+ * in the record for matching and choosing and is never displayed. */
 function shownIdentifiers(inst) {
-  return ((inst && inst.identifiers) || []).filter((i) => i && i.scheme !== "open_meridian");
+  return ((inst && inst.identifiers) || []).filter((i) => i && !RECORD_ID_SCHEMES.has(i.scheme));
 }
 
 /** An instrument's identifiers on one line (`ticker:AAPL  isin:…`), never
- * an `open_meridian` one (0.17.1), and what it is (`equity · USD · XNAS`). */
+ * an `open_meridian` or `open_meridian_local` one, and what it is
+ * (`equity · USD · XNAS`). */
 export function describeInstrument(inst) {
   const ids = shownIdentifiers(inst).map((i) => `${i.scheme}:${i.value}`).join("  ");
   const meta = [inst.asset_class, inst.currency, inst.exchange_mic].filter(Boolean).join(" · ");
@@ -91,8 +96,8 @@ export function describeInstrument(inst) {
  * brackets its ticker -- else its first shown identifier's value -- with its
  * exchange's MIC where known (`Apple Inc. (AAPL · XNAS)`,
  * `SPDR S&P 500 ETF Trust (SPY)`). Never the record's ID: a record with no
- * name is named by its ticker, and an `open_meridian` identifier is never
- * taken (0.17.1). */
+ * name is named by its ticker, and an `open_meridian` (0.17.1) or
+ * `open_meridian_local` (0.17.2) identifier is never taken. */
 export function instrumentLabel(inst) {
   const ids = shownIdentifiers(inst);
   const ticker = ids.find((i) => i && i.scheme === "ticker" && i.value);
@@ -117,7 +122,7 @@ export function instrumentOption(inst, id, selected, { ids: showId = true } = {}
   const name = document.createElement("span");
   name.className = "om-picker-name";
   // Without the ID (0.17.1), a record with no name is named as its label
-  // names it, never blank and never by an `open_meridian` identifier.
+  // names it, never blank and never by a record ID's identifier.
   name.textContent = inst.description || (showId ? inst.instrument_id : instrumentLabel(inst));
   const m = document.createElement("span");
   m.className = "om-picker-meta";

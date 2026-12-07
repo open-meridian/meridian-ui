@@ -391,6 +391,41 @@ test("om-instrument-picker without a bring-in hook lists a held record's identif
   assert.equal(ids, "INS-3f1c9a02  ticker:AAPL", "the record's ID as before, its identifiers without open_meridian");
 });
 
+// The deployment's own ID kept for life, an `open_meridian_local` identifier
+// (an LCL- ID), is kept in the data and never shown either.
+test("om-instrument-picker never shows an open_meridian_local identifier, and keeps it in the data", async () => {
+  const p = mount('<om-instrument-picker src="search" bring-in="instruments/bring-in"></om-instrument-picker>');
+  const lcl = { scheme: "open_meridian_local", value: "LCL-01SPY", source: "" };
+  const held = { ...SPY, candidate: undefined, instrument_id: "INS-01SPY" };
+  const SPY_LCL = { ...held, identifiers: [lcl, { scheme: "ticker", value: "SPY", source: "" }] };
+  const BARE_LCL = { ...held, instrument_id: "INS-01BARE", description: "", identifiers: [lcl] };
+  stubFetch({ results: [SPY_LCL, BARE_LCL] });
+  await p.search("spy");
+  const options = p.querySelectorAll('[role="option"]');
+  assert.equal(options.length, 2);
+  for (const o of options) assert.doesNotMatch(o.textContent, /open_meridian_local|LCL-/, "no open_meridian_local identifier in a row");
+  assert.equal(options[0].querySelector(".om-picker-ids").textContent, "ticker:SPY");
+  assert.equal(options[1].querySelector(".om-picker-ids").textContent, "");
+  assert.equal(options[1].querySelector(".om-picker-name").textContent, "An instrument");
+  let chosen = null;
+  p.addEventListener("om-select", (e) => (chosen = e.detail.instrument));
+  const input = p.querySelector('input[role="combobox"]');
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  await settle();
+  assert.equal(p.value, "INS-01SPY");
+  assert.deepEqual(chosen.identifiers, SPY_LCL.identifiers, "the identifier is kept in the data");
+  assert.equal(p.querySelector(".chip > span").textContent, "SPDR S&P 500 ETF Trust (SPY)");
+  assert.doesNotMatch(p.querySelector('[role="status"]').textContent, /open_meridian_local|LCL-/);
+});
+
+test("om-instrument-picker without a bring-in hook lists a held record's identifiers without open_meridian_local", async () => {
+  const p = mount('<om-instrument-picker src="search"></om-instrument-picker>');
+  stubFetch({ results: [{ ...AAPL, identifiers: [{ scheme: "open_meridian_local", value: "LCL-01AAPL", source: "" }, ...AAPL.identifiers] }] });
+  await p.search("aapl");
+  const ids = p.querySelector('[role="option"] .om-picker-ids').textContent;
+  assert.equal(ids, "INS-3f1c9a02  ticker:AAPL", "the record's ID as before, its identifiers without open_meridian_local");
+});
+
 test("om-instrument-picker's bringIn hook is called, and a refusal leaves no value and says why", async () => {
   const p = mount('<om-instrument-picker src="search"></om-instrument-picker>');
   const asked = [];

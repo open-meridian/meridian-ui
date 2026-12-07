@@ -14,7 +14,7 @@ It is framework-free: CSS and custom elements, used the same way from plain
 HTML, React, Vue or Svelte. It has no runtime dependencies and loads nothing
 from anywhere but itself. The design is meridian-design's
 `spec/plugin-pages-share-one-kit.md`, and its role pages' parts
-`spec/plugin-pages-follow-their-role.md`. This is release 0.17.1; the guide to
+`spec/plugin-pages-follow-their-role.md`. This is release 0.17.2; the guide to
 building a plugin's page with it is at
 [open-meridian.dev](https://open-meridian.dev/how-to/build-a-plugin-page/).
 
@@ -171,7 +171,7 @@ keeps them.
 
 | Class | What |
 |---|---|
-| `.page` (`.wide`) | The content column, compact (since 0.10.0) so content starts high. `.page-head` (or `.pagehead`) with `.actions`: one row of a fixed, small height at every width, the heading and the line under it cut with an ellipsis (whole on hover), the actions beside them never wrapping (on a phone they scroll within the row, the heading keeping two fifths); `.section-head`, its line cut the same way |
+| `.page` (`.wide`) | The content column, compact (since 0.10.0) so content starts high. `.page-head` (or `.pagehead`) with `.actions`: one row of a fixed, small height at every width, the heading and the line under it cut with an ellipsis (whole on hover), the actions beside them never wrapping (on a phone they scroll within the row, its end fading while more lies past it, the heading keeping two fifths); `.section-head`, its line cut the same way |
 | `.panel`, `.card` | A card on page. `.panel.padded` pads it; `.panel.narrow`; `.panel-section` is a divided section inside; `.list-row` rows with `.grow`, `.title`, `.meta` (the `.grow` text is never narrower than 16rem: where it and the row's actions do not fit side by side, as on a phone, the actions drop below it); `.list-row.one-line` (0.10.0) keeps its text on one line, cut, and its actions beside it at every width; `.empty-state` |
 | `table`, `.table-wrap` | Tables as the platform draws them; `table.dense` for a dense one; `th.num`, `td.num` right-align figures; `tr.picked` or `tr[aria-selected=true]` for a selected row |
 | `table.one-line`, `.wide-only` | Since 0.10.0, after the platform's: every row one line of one height, a long value cut with an ellipsis and whole on hover, a cell's `.hint` following its value on the line; the `.more` cell holds the row's `row-detail`. Under 40rem anything marked `.wide-only` (a column's `th` and `td`s, an aside) goes: fewer columns, each row still one line. See [One-line rows](#one-line-rows) |
@@ -180,7 +180,7 @@ keeps them.
 | `button`, `.button` | `.primary`, `.danger`, `.link`, `.small`, `.icon`; `form.inline` for a one-button form |
 | `.badge` (or `.pill`) | Neutral, `.good`, `.warn`, `.bad`, `.accent`, `.info`, `.buy`, `.sell`; `.dot` inside for a status dot |
 | `.notice` | `.info`, `.bad`, `.warn`, `.good`, `.quiet` (a `<details class="notice quiet">` folds) |
-| `.tabs` with `.tab` | The current tab is `.on`, `[aria-current=page]` or `[aria-selected=true]`; `.count` inside. One row of a fixed height at every width: tabs that do not fit scroll sideways within it, never wrap |
+| `.tabs` with `.tab` | The current tab is `.on`, `[aria-current=page]` or `[aria-selected=true]`; `.count` inside. One row of a fixed height at every width: tabs that do not fit scroll sideways within it (on a phone its end fading while more lies past it), never wrap |
 | `.field` | A label: `<label class="field"><span>Name</span><input><span class="hint">…</span></label>`; `aria-invalid="true"` marks a bad value; `.filters` is a row of controls; `.grid-2`, `.grid-3`. A field's and a secondary button's edge is `--line-strong` (3:1). A `select` is as tall as a text input |
 | `.field-row` | A field and its button on one row, level and the same height: `<div class="field-row"><label class="field"><span>Account</span><select>…</select></label><button>Link</button></div>`; more than one field may share it, and on a narrow row the button drops below. A hint goes under the row |
 | `fieldset.choice`, `.options`, `label.option` | A choice drawn as the dashboard's settings draw one: `<fieldset class="choice"><legend>Key</legend><div class="options"><label class="option"><input type="radio" name="k" value="p"><span><span class="option-label">Personal</span><span class="hint">…</span></span></label>…</div></fieldset>`; the chosen option is marked. `label.check` is a checkbox and its words on a line |
@@ -553,7 +553,8 @@ answer may also carry candidates, results the page does not hold, each marked
 as a held result's; without one, they are dropped, as before. Held results and
 candidates are one list, read alike: the record's ID is shown for neither.
 Since 0.17.1 an `open_meridian` identifier, the platform's ID, is never shown
-in a match or a label; it stays in the record the picker answers with.
+in a match or a label, and since 0.17.2 neither is an `open_meridian_local`
+one; each stays in the record the picker answers with.
 Choosing a candidate (by keyboard or a click) calls the hook, and until it
 resolves to the instrument the page now holds, the chip says it is being
 brought in (`aria-busy`), the picker's value is empty and the control is

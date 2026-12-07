@@ -4,6 +4,11 @@ What each release of the kit adds. A 0.x release only adds: nothing is
 removed or renamed. Releases before 0.13.0 are described in the README's
 opening and in each release's commit ("Kit 0.12.0: …").
 
+## 0.17.2
+
+- An instrument's `open_meridian_local` identifier is no longer shown in the picker's and entry grid's matches or used as its label; it stays in the record.
+- On a phone, a page head's actions and a tab row that scroll fade at the end while more lies past it.
+
 ## 0.17.1
 
 - An instrument's `open_meridian` identifier is no longer shown in the picker's and entry grid's matches or used as its label; it stays in the record.

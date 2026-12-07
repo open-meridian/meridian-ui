@@ -393,3 +393,15 @@ test("an open_meridian identifier is never a label: the next identifier, else th
   assert.equal(describeInstrument({ identifiers: [om, { scheme: "ticker", value: "SPY" }, { scheme: "isin", value: "US78462F1030" }] }).ids, "ticker:SPY  isin:US78462F1030");
   assert.equal(describeInstrument({ identifiers: [om] }).ids, "");
 });
+
+test("an open_meridian_local identifier is never a label or shown: the next identifier, else the no-name text", async () => {
+  const { instrumentLabel, describeInstrument } = await import("../src/lib/instruments.js");
+  const lcl = { scheme: "open_meridian_local", value: "LCL-01M5Y1", source: "" };
+  const om = { scheme: "open_meridian", value: "INS-01KQ7ZQ0", source: "" };
+  assert.equal(instrumentLabel({ instrument_id: "INS-01KQ7ZQ0", description: "", identifiers: [lcl] }), "An instrument");
+  assert.equal(instrumentLabel({ instrument_id: "INS-01KQ7ZQ0", description: "", identifiers: [lcl, om] }), "An instrument");
+  assert.equal(instrumentLabel({ instrument_id: "INS-01KQ7ZQ0", description: "", identifiers: [lcl, { scheme: "ticker", value: "SPY", source: "" }] }), "SPY");
+  assert.equal(instrumentLabel({ instrument_id: "INS-01KQ7ZQ0", description: "US Treasury 4.25% 2034", identifiers: [lcl, { scheme: "cusip", value: "91282CKQ3" }] }), "US Treasury 4.25% 2034 (91282CKQ3)");
+  assert.equal(describeInstrument({ identifiers: [lcl, { scheme: "ticker", value: "SPY" }, om] }).ids, "ticker:SPY");
+  assert.equal(describeInstrument({ identifiers: [lcl] }).ids, "");
+});
