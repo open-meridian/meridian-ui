@@ -64,10 +64,22 @@ ul.plain li + li { margin-top: .2rem; }
   /* The heading keeps at least two fifths of the row; the actions scroll in the rest. */
   .page-head > :first-child:not(.actions), .pagehead > :first-child:not(.actions) { flex: 1 0 40%; }
   .page-head .actions, .pagehead .actions { overflow-x: auto; scrollbar-width: none; }
+  /* While more actions (or tabs) lie past a row's end, the end fades, so the
+   * cut one reads as "scroll for more" rather than clipped; the fade goes as
+   * the row reaches its end, and a row with nothing past its end has none
+   * (its scroll timeline is inactive). */
+  @supports (animation-timeline: scroll()) {
+    .page-head .actions, .pagehead .actions, .tabs {
+      mask-image: linear-gradient(to left, transparent, var(--ink) 1.5rem);
+      mask-repeat: no-repeat; mask-position: left center; mask-size: calc(100% + 1.5rem) 100%;
+      animation: om-head-more linear both; animation-timeline: scroll(self inline);
+    }
+  }
   /* Fewer columns on a phone: what is marked wide-only goes (a table's
    * column, a sentence's aside), and the rest stays on its line. */
   .wide-only { display: none !important; }
 }
+@keyframes om-head-more { from { mask-size: 100% 100%; } to { mask-size: calc(100% + 1.5rem) 100%; } }
 
 /* ── Framed ──────────────────────────────────────────────────────────────── */
 
