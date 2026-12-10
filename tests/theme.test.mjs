@@ -23,6 +23,8 @@ function page(url, { parent = {}, storage } = {}) {
     configurable: true,
   });
   if (storage) win.sessionStorage.setItem("om-theme", JSON.stringify(storage));
+  // The session's touch (tests/session.test.mjs) is not under test here: never answered.
+  win.fetch = () => new Promise(() => {});
   new Function("window", SOURCE)(win);
   return { win, root: win.document.documentElement, parent: framedBy };
 }

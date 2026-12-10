@@ -18,6 +18,10 @@ function files(dir) {
   });
 }
 
+// The host's own routes, which the kit's script reaches beside the kit's
+// base (/.meridian/ui/<version>/): not files the kit ships, and still relative.
+const HOST_ROUTES = { "meridian.js": ["../../touch"] };
+
 function references(file, text) {
   const ext = extname(file);
   const refs = [];
@@ -43,6 +47,7 @@ test("every reference the kit makes is relative and resolves to a file it ships"
     const text = readFileSync(file, "utf8");
     for (const ref of references(file, text)) {
       if (ref === "." || ref === "./") continue;
+      if ((HOST_ROUTES[relative(DIST, file)] || []).includes(ref)) continue;
       assert.ok(!/^([a-z]+:|\/)/i.test(ref), `${relative(DIST, file)}: ${ref} is not relative`);
       // The theme applier's URLs are relative to the kit's base, which is where meridian.js is.
       const target = join(dirname(file), ref);
@@ -51,6 +56,14 @@ test("every reference the kit makes is relative and resolves to a file it ships"
     }
   }
   assert.ok(count >= 15, `references were found (${count})`);
+});
+
+test("the kit's script reaches the host's touch route at /.meridian/touch, beside the kit", { skip }, () => {
+  const kit = new URL(`https://plugin.example/.meridian/ui/${version()}/meridian.js`);
+  for (const ref of HOST_ROUTES["meridian.js"]) {
+    assert.match(readFileSync(join(DIST, "meridian.js"), "utf8"), new RegExp(`new URL\\("${ref.replace(/\./g, "\\.")}"`));
+    assert.equal(new URL(ref, new URL(".", kit)).pathname, "/.meridian/touch");
+  }
 });
 
 test("meridian.css puts the brand default scheme underneath, in a layer", { skip }, () => {

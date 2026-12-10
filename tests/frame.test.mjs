@@ -43,6 +43,8 @@ function page(url, { parent = host(), storage, height = 600, body } = {}) {
   const box = { height };
   root.getBoundingClientRect = () => ({ x: 0, y: 0, top: 0, left: 0, width: 800, right: 800, height: box.height, bottom: box.height });
   if (storage) win.sessionStorage.setItem("om-theme", JSON.stringify(storage));
+  // The session's touch (tests/session.test.mjs) is not under test here: never answered.
+  win.fetch = () => new Promise(() => {});
   new Function("window", SOURCE)(win);
   return {
     win,

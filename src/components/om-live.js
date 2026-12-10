@@ -50,6 +50,7 @@
 // and each row's redraws, on window.meridianLive (summary() reads both).
 
 import { sameOrigin } from "../lib/url.js";
+import { sessionEnded } from "../lib/session.js";
 
 /** The page's live measures (window.meridianLive), shared by every om-live. */
 function measures() {
@@ -154,8 +155,10 @@ export class OmLive extends HTMLElement {
   #backoff = 1000;
   #state = "stopped";
   #badge = null;
+  #ended = () => this.#sessionEnded();
 
   connectedCallback() {
+    globalThis.addEventListener("om-session-ended", this.#ended);
     if (!this.#badge) {
       this.#badge = document.createElement("span");
       this.append(this.#badge);
@@ -165,7 +168,25 @@ export class OmLive extends HTMLElement {
   }
 
   disconnectedCallback() {
+    globalThis.removeEventListener("om-session-ended", this.#ended);
     this.stop();
+  }
+
+  /** The session ended (0.18.0): keep what is shown, its ages counting on,
+   * and stop reading; the page around it, or the page itself, goes to
+   * sign-in. */
+  #sessionEnded() {
+    this.#gen++;
+    clearTimeout(this.#retry);
+    this.#retry = null;
+    if (this.#es) {
+      this.#es.close();
+      this.#es = null;
+    }
+    this.#buffer = [];
+    this.#reading = false;
+    this.#stale = false;
+    if (this.#state !== "stopped") this.#setState("offline");
   }
 
   attributeChangedCallback() {
@@ -232,6 +253,10 @@ export class OmLive extends HTMLElement {
         credentials: "same-origin",
         cache: "no-store",
       });
+      if (sessionEnded(res)) {
+        if (gen === this.#gen) this.#sessionEnded();
+        return;
+      }
       if (!res.ok) throw new Error(`the snapshot answered ${res.status}`);
       body = await res.json();
     } catch (e) {
