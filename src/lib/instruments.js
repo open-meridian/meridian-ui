@@ -14,6 +14,7 @@
 // bringInstrumentIn is the hook's default, a POST to the page's own server.
 
 import { sameOrigin } from "./url.js";
+import { sessionEnded } from "./session.js";
 
 /** The matches for `q` at `src` (on the page's origin, or this throws), at
  * most `limit`, each with an `instrument_id` -- or, with `candidates`, marked
@@ -30,6 +31,7 @@ export async function findInstruments(src, q, { limit = 10, asOf = "", signal, c
     credentials: "same-origin",
     signal,
   });
+  if (sessionEnded(res)) throw new Error("the session has ended");
   if (!res.ok) throw new Error(`the search answered ${res.status}`);
   const body = await res.json();
   if (!body || !Array.isArray(body.results)) throw new Error("the search's answer has no results list");
@@ -60,6 +62,7 @@ export async function bringInstrumentIn(url, candidate, { signal } = {}) {
     body: JSON.stringify({ candidate }),
     signal,
   });
+  if (sessionEnded(res)) throw new Error("the session has ended");
   let body = null;
   try {
     body = await res.json();

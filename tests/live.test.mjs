@@ -47,6 +47,7 @@ function snapshots() {
       reads.push({
         url,
         answer: (body) => resolve(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })),
+        resolveRaw: resolve,
       });
     });
   return reads;
@@ -203,6 +204,57 @@ test("om-live stops when it leaves the page", async () => {
   reads[0].answer({ sequence: "1", rows: [{ id: "a", qty: "1" }] });
   await settle();
   assert.equal(live.sequence, null, "a read that finishes after stop is ignored");
+});
+
+// ── The session's end (0.18.0) ─────────────────────────────────────────────
+
+/** The host's marked 401: the session has ended. */
+const sessionEndedAnswer = () =>
+  new Response(JSON.stringify({ error: "not signed in" }), { status: 401, headers: { "Meridian-Session-Ended": "true" } });
+
+test("om-live on the host's marked 401 keeps what it shows, goes offline and reads no more", async (t) => {
+  const reads = snapshots();
+  const { grid, live, events } = page();
+  const heard = [];
+  const listen = (e) => heard.push(e.type);
+  globalThis.addEventListener("om-session-ended", listen);
+  t.after(() => globalThis.removeEventListener("om-session-ended", listen));
+  live.start();
+  const es = FakeEventSource.all[0];
+  es.open();
+  reads[0].answer({ sequence: "3", rows: [{ id: "a", qty: "1" }] });
+  await settle();
+  // The stream drops and comes back; the snapshot it reads is refused.
+  es.drop(0);
+  es.open();
+  assert.equal(reads.length, 2);
+  reads[1].resolveRaw(sessionEndedAnswer());
+  await settle();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  assert.equal(live.state, "offline");
+  assert.ok(es.closed, "the stream is closed");
+  assert.deepEqual(qtys(grid), { a: "1" }, "what it showed stays");
+  assert.equal(live.sequence, "3");
+  assert.equal(of(events, "om-error").length, 0, "an end is not an error");
+  assert.deepEqual(heard, ["om-session-ended"], "the window is told");
+  t.mock.timers.tick(60000);
+  assert.equal(reads.length, 2, "no read after it");
+  assert.equal(FakeEventSource.all.length, 1, "no stream after it");
+});
+
+test("om-live stops, keeping what it shows, when the page hears its session has ended", async () => {
+  const reads = snapshots();
+  const { grid, live } = page();
+  live.start();
+  const es = FakeEventSource.all[0];
+  es.open();
+  reads[0].answer({ sequence: "7", rows: [{ id: "a", qty: "2" }] });
+  await settle();
+  globalThis.dispatchEvent(new CustomEvent("om-session-ended", { detail: { framed: true } }));
+  assert.equal(live.state, "offline");
+  assert.ok(es.closed);
+  es.send(8, { rows: [{ id: "a", qty: "9" }] });
+  assert.deepEqual(qtys(grid), { a: "2" });
 });
 
 // ── Cells (0.16.0): a page's live values, never blind ──────────────────────

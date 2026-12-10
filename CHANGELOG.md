@@ -4,6 +4,24 @@ What each release of the kit adds. A 0.x release only adds: nothing is
 removed or renamed. Releases before 0.13.0 are described in the README's
 opening and in each release's commit ("Kit 0.12.0: …").
 
+## 0.18.0
+
+A page the person can see keeps their session alive; a page whose session
+has ended goes to sign-in.
+
+- **The touch**: while a page linking the kit is visible, `meridian.js` sends
+  a `POST` with no body to the host's `/.meridian/touch`, at once on becoming
+  visible and then at the interval the host answers (`again_in_ms`); nothing
+  while hidden.
+- **The session's end**: on the host's `401` marked `Meridian-Session-Ended:
+  true`, a page on its own loads its own address again, which the host sends
+  to sign-in; a framed page keeps what it shows and stops reading. The window
+  hears `om-session-ended`, once.
+- **`Meridian.session.check(response)`** and **`Meridian.session.ended()`**,
+  for a page's own reads.
+- **`om-live`** keeps what it shows and goes `offline` when the session ends;
+  the instrument search and bring-in tell the page.
+
 ## 0.17.2
 
 - An instrument's `open_meridian_local` identifier is no longer shown in the picker's and entry grid's matches or used as its label; it stays in the record.

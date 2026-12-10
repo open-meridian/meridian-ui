@@ -544,8 +544,123 @@
     if (mq && mq.addEventListener) mq.addEventListener("change", function () { if (current.mode === "system") announce(); });
   }
 
+  // The session (0.18.0). A visible page counts as the person's activity:
+  // while it is visible it tells the host so, by a POST with no body to the
+  // host's touch route, /.meridian/touch (beside the kit's own
+  // /.meridian/ui/<version>/), at once on becoming visible and then when the
+  // answer says, { "again_in_ms": <ms> }; while hidden it sends nothing. The
+  // kit holds no interval of its own: the host's answer is the only one.
+  // A 503 is tried again after its Retry-After; anything else the route
+  // answers (a host without it, a refusal) stops the touches until the page
+  // is next shown.
+  //
+  // A session that has ended is answered with the host's marked 401 (the
+  // header Meridian-Session-Ended: true), to the touch and to any of the
+  // page's own reads. Then a page on its own leaves for sign-in: it loads its
+  // own address again, a navigation, which the host sends to sign-in and
+  // which comes back here once signed in. A framed page never navigates the
+  // page around it, whose own script takes it to sign-in: it keeps what it
+  // shows and stops reading (om-live goes offline). Either way the kit
+  // stops touching and fires om-session-ended on the window, once.
+  var TOUCH = new URL("../../touch", base).href;
+  var ENDED_HEADER = "Meridian-Session-Ended";
+  var AGAIN_LEAST = 1000;
+  var AGAIN_MOST = 86400000;
+  var touchTimer = null;
+  var touching = false;
+  var again = null; // the host's last interval, in ms
+  var sessionOver = false;
+
+  function shown() {
+    return doc.visibilityState ? doc.visibilityState === "visible" : !doc.hidden;
+  }
+
+  /** Whether `response` is the host's answer for a session that has ended. */
+  function marked(response) {
+    if (!response || response.status !== 401 || !response.headers || typeof response.headers.get !== "function") return false;
+    return String(response.headers.get(ENDED_HEADER) || "").trim().toLowerCase() === "true";
+  }
+
+  /** The session has ended: stop touching, say so once, and, on its own,
+   * leave for sign-in. */
+  function sessionEnded() {
+    if (sessionOver) return;
+    sessionOver = true;
+    win.clearTimeout(touchTimer);
+    touchTimer = null;
+    try { win.dispatchEvent(new win.CustomEvent("om-session-ended", { detail: { framed: inFrame } })); } catch (e) { /* nothing listens */ }
+    if (!inFrame) win.location.replace(win.location.href);
+  }
+
+  /** A whole number of ms within the bounds, or null. */
+  function within(ms) {
+    var n = Number(ms);
+    if (!isFinite(n) || n <= 0) return null;
+    return Math.min(AGAIN_MOST, Math.max(AGAIN_LEAST, Math.round(n)));
+  }
+
+  function touchLater(ms) {
+    win.clearTimeout(touchTimer);
+    touchTimer = null;
+    if (sessionOver || ms === null || !shown()) return;
+    touchTimer = win.setTimeout(touch, ms);
+  }
+
+  function touch() {
+    win.clearTimeout(touchTimer);
+    touchTimer = null;
+    if (sessionOver || touching || !shown() || typeof win.fetch !== "function") return;
+    touching = true;
+    var sent;
+    try {
+      sent = win.fetch(TOUCH, { method: "POST", credentials: "same-origin", cache: "no-store" });
+    } catch (e) {
+      touching = false;
+      return;
+    }
+    Promise.resolve(sent).then(function (response) {
+      touching = false;
+      if (marked(response)) return sessionEnded();
+      if (response.status >= 500) {
+        var after = within(Number(response.headers && response.headers.get("Retry-After")) * 1000);
+        return touchLater(after !== null ? after : again);
+      }
+      if (!response.ok) return; // no route here, or refused: until the page is next shown
+      return response.json().then(function (body) {
+        var next = within(body && body.again_in_ms);
+        if (next === null) return;
+        again = next;
+        touchLater(next);
+      }, function () { /* an answer that is not JSON: until the page is next shown */ });
+    }, function () {
+      // The host could not be reached: again at the last interval it gave.
+      touching = false;
+      touchLater(again);
+    });
+  }
+
+  doc.addEventListener("visibilitychange", function () {
+    if (shown()) touch();
+    else touchLater(null);
+  });
+  // Back from the browser's page cache: as if shown again.
+  win.addEventListener("pageshow", function (event) { if (event && event.persisted) touch(); });
+  touch();
+
   win.Meridian = win.Meridian || {};
   win.Meridian.kit = { version: "__KIT_VERSION__", base: base };
+  win.Meridian.session = {
+    /** Whether `response` is the host's marked 401 for an ended session;
+     * if it is, the page leaves for sign-in (on its own) or keeps what it
+     * shows and stops (framed), as the kit does for its own reads. */
+    check: function (response) {
+      if (!marked(response)) return false;
+      sessionEnded();
+      return true;
+    },
+    /** Whether this page has seen its session end. */
+    ended: function () { return sessionOver; },
+  };
   win.Meridian.theme = {
     apply: apply,
     current: function () {

@@ -405,3 +405,31 @@ test("an open_meridian_local identifier is never a label or shown: the next iden
   assert.equal(describeInstrument({ identifiers: [lcl, { scheme: "ticker", value: "SPY" }, om] }).ids, "ticker:SPY");
   assert.equal(describeInstrument({ identifiers: [lcl] }).ids, "");
 });
+
+// ── The session's end (0.18.0) ──────────────────────────────────────────────
+
+test("a search or a bring-in answered with the host's marked 401 tells the page its session has ended", async (t) => {
+  const { findInstruments, bringInstrumentIn } = await import("../src/lib/instruments.js");
+  const heard = [];
+  const listen = (e) => heard.push(e.detail);
+  globalThis.addEventListener("om-session-ended", listen);
+  t.after(() => globalThis.removeEventListener("om-session-ended", listen));
+  const was = globalThis.fetch;
+  t.after(() => { globalThis.fetch = was; });
+  // Where the kit's script is linked, it decides; here a stand-in records it.
+  const checked = [];
+  globalThis.Meridian = { session: { check: (r) => { checked.push(r.status); return r.status === 401 && r.headers.get("Meridian-Session-Ended") === "true"; } } };
+  t.after(() => { delete globalThis.Meridian; });
+  globalThis.fetch = async () => new Response('{"error":"not signed in"}', { status: 401, headers: { "Meridian-Session-Ended": "true" } });
+  await assert.rejects(findInstruments("search", "app"), /the session has ended/);
+  await assert.rejects(bringInstrumentIn("bring-in", { name: "x" }), /the session has ended/);
+  assert.deepEqual(checked, [401, 401]);
+  // Without the kit's script, the window is told, once.
+  delete globalThis.Meridian;
+  await assert.rejects(findInstruments("search", "app"), /the session has ended/);
+  await assert.rejects(findInstruments("search", "app"), /the session has ended/);
+  assert.equal(heard.length, 1);
+  // A 401 the host did not mark is the search's own refusal.
+  globalThis.fetch = async () => new Response("{}", { status: 401 });
+  await assert.rejects(findInstruments("search", "app"), /the search answered 401/);
+});

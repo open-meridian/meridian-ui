@@ -14,7 +14,7 @@ It is framework-free: CSS and custom elements, used the same way from plain
 HTML, React, Vue or Svelte. It has no runtime dependencies and loads nothing
 from anywhere but itself. The design is meridian-design's
 `spec/plugin-pages-share-one-kit.md`, and its role pages' parts
-`spec/plugin-pages-follow-their-role.md`. This is release 0.17.2; the guide to
+`spec/plugin-pages-follow-their-role.md`. This is release 0.18.0; the guide to
 building a plugin's page with it is at
 [open-meridian.dev](https://open-meridian.dev/how-to/build-a-plugin-page/).
 
@@ -26,6 +26,7 @@ building a plugin's page with it is at
 - [Patterns](#patterns): [the head](#the-head), [status](#status), [action](#action), [notice](#notice), [badge](#badge), [tiles](#tiles), [a moment](#a-moment), [grid](#grid), [entry grid](#entry-grid), [one-line rows](#one-line-rows), [facts](#facts), [pager](#pager), [search over a server's rows](#search-over-a-servers-rows), [gated fields](#gated-fields), [prepare](#prepare), [nothing here](#nothing-here), [empty](#empty), [next step](#next-step)
 - [The theme: the frame's message](#the-theme-the-frames-message)
 - [The frame: seamless](#the-frame-seamless)
+- [The session](#the-session)
 - [One screen](#one-screen)
 - [The scheme contract](#the-scheme-contract)
 - [Building and checking](#building-and-checking)
@@ -631,6 +632,11 @@ anything in `data`.
 
 Properties and methods: `sequence` (the last applied, a string), `state`,
 `start()`, `stop()` (also on leaving the page), `resync()`.
+
+When the person's session ends (0.18.0; [the session](#the-session)), it
+keeps what it shows, its cells' ages counting on, closes its stream, reads
+no more and goes `offline`: on the host's marked 401 to its snapshot read,
+or when the page hears `om-session-ended` from another read.
 
 #### Live cells
 
@@ -2285,6 +2291,53 @@ of a level switch, which on a phone is a menu naming the level, so the head
 stays one row; a next step opens its Summary, Settings or Data sources tab
 in place of the frame, the way back its page's tab.
 
+## The session
+
+A page the person can see counts as their activity, so a desk they are
+watching is not signed out at the idle limit while its reads and event
+streams, which do not count, keep it current. The kit's script does this for
+every page that links it; the page writes nothing.
+
+- **The touch.** While the page is visible, `meridian.js` sends a `POST` with
+  no body to the host's `/.meridian/touch` (beside the kit's
+  `/.meridian/ui/<version>/`), on the page's own origin: at once when the page
+  loads visible or becomes visible (and when it comes back from the
+  browser's page cache), then when the host's answer says. While the page is
+  hidden it sends nothing.
+
+  ```
+  POST /.meridian/touch          (no body; same-origin only)
+  200 { "again_in_ms": 300000 }  Cache-Control: no-store
+  ```
+
+  The kit holds no interval of its own: `again_in_ms` is the only one (held
+  between 1 second and a day). A `503` is tried again after its
+  `Retry-After`; a host that cannot be reached, after the last interval it
+  gave. Any other answer (a host without the route, a refusal) stops the
+  touches until the page is next shown.
+- **The end.** When the session has ended (the idle limit, the absolute
+  limit, or an administrator), the host answers the touch, and any of the
+  page's reads, with a `401` carrying the header
+  `Meridian-Session-Ended: true`. Then:
+  - a page on its own (the top-level page) leaves for sign-in: it loads its
+    own address again, which the host sends to sign-in, and which signing in
+    returns to;
+  - a framed page never navigates the page around it, which takes itself to
+    sign-in: it keeps what it shows and stops reading (`om-live` goes
+    `offline`).
+
+  Either way the kit stops touching and fires `om-session-ended` on the
+  window, once, its `detail` `{ framed }`.
+- **The page's own reads.** `Meridian.session.check(response)` is `true` for
+  the host's marked 401, and then does as above; a page's own `fetch` passes
+  its answers through it. `Meridian.session.ended()` says whether the page has
+  seen its session end. The kit's own reads (`om-live`'s snapshot, the
+  instrument search and bring-in) already do.
+
+A page that does not link the kit (a fork's own interface) sends the touch
+itself, as above; without it such a page is signed out at the idle limit
+however long it is watched.
+
 ## One screen
 
 Every page fits one screen, at 1440×900 and at 390×844, without scrolling:
@@ -2435,7 +2488,7 @@ Playwright's (Chromium, pinned).
 | `make build` | `generated/` from `../meridian-design/brand/tokens.json` when it is there (`DESIGN=` to point elsewhere), then `dist/<version>/` |
 | `make check-tokens` | Fails when `generated/` differs from the tokens |
 | `make lint` | Scripts parse; no raw colour in anything hand-written; every `var(--…)` is defined; nothing served names another origin or an absolute path |
-| `make test` | The tests: the generator reproduces the tokens exactly, the default scheme passes under both direction conventions, a bad scheme fails naming its pairs, the components render and behave (the high-rate grid and the panels included), the theme (and the direction convention) follows only the parent frame, red-up swaps buy and sell and no status colour, `om-live` resumes after a gap, the size message goes only to the host's learned origin and only on a change, the framed marker is the host's word in a frame, the framed look hides only the heading and the tab row, and a page on its own computes as it did; the header actions and the header status go to the host's origin alone, in their shape, only on a change, and cleared when unframed, one the kit cannot offer kept in the page; a head left empty once the host draws its parts is dropped, framed only; the account map's states, search, filters, groups, pages, chooser, suggestions, several links, forms and `om-link`; the grid's declared JSON, rich cells and narrow layouts; list rows wrapping; options and the field row; `om-moment`; `om-status`'s states, marks, note, words as text and reduced motion; the account map's Status column and filter by state; each of the [patterns](#patterns) here is the gallery's patterns page's, and its head, framed, hands the host its icon action and its status and is left empty; the entry grid's column types and their words, paths, CSV and pasted cells read as a spreadsheet writes them, exact sums, its table, names, blank rows, rows added and removed, the keyboard, cells checked as typed, a held submit, the server's messages by path, rules, a paste, the CSV dialog, the page's own table posting the same names without the kit, and its cards at a phone's width; the [search](#search) on `om-grid` (high-rate too), `om-pager` (rows all here, and a server's) and `om-entry-grid`, and `om-search`; [fields gated on a choice](#fields-gated-on-a-choice) on a radio, a select, a checkbox and a gated choice, neither required nor sent while hidden; the entry grid's `instrument` column (searched on the page's own origin, a few at a time, after a pause; chosen by keyboard or a click, the ID posted and the name shown; words not chosen holding the submit; Escape and emptying; IDs given looked up once each; IDs pasted; another origin, a failed search and no `src`); [facts](#facts) and the [next step](#next-step) patterns; and `meridian:open` (only framed, only to the host's learned origin, a plain click or Enter, the place's shape, a link with no `href` reached by the keyboard while framed) and the stand-in host opening its tab for it; and (0.13.0) `om-sidebar`'s groups as data, its current item by attribute, data and address (hash, query, `also`, the weak fragment), groups added with no change, collapsing remembered with storage refused, the drawer on a phone with focus back on Menu, and the icons; and (0.14.0) the picker's bring-in hook: candidates listed only with a hook, no record ID shown, a candidate brought in at `bring-in` or by `bringIn` before the picker has a value, a refusal said and announced, and a late answer ignored once cleared; and (0.15.0) the entry grid's bring-in: candidates asked and listed with no record ID, the submit held while one is brought in, the held ID posted and its name and ticker shown, a refusal the cell's problem, the property's hook, typing again abandoning it; and an instrument named by its name and ticker, never its ID; and (0.16.0) `om-live`'s cells: each value's texts, tone, source and age on the deployment's clock, counted on, stale past its ceiling, closed out of session and never stale, no stale limit declared, why with nothing to show and no figure left over, a key removed, and quote-to-screen and each row's redraws measured on `window.meridianLive` |
+| `make test` | The tests: the generator reproduces the tokens exactly, the default scheme passes under both direction conventions, a bad scheme fails naming its pairs, the components render and behave (the high-rate grid and the panels included), the theme (and the direction convention) follows only the parent frame, red-up swaps buy and sell and no status colour, `om-live` resumes after a gap, the size message goes only to the host's learned origin and only on a change, the framed marker is the host's word in a frame, the framed look hides only the heading and the tab row, and a page on its own computes as it did; the header actions and the header status go to the host's origin alone, in their shape, only on a change, and cleared when unframed, one the kit cannot offer kept in the page; a head left empty once the host draws its parts is dropped, framed only; the account map's states, search, filters, groups, pages, chooser, suggestions, several links, forms and `om-link`; the grid's declared JSON, rich cells and narrow layouts; list rows wrapping; options and the field row; `om-moment`; `om-status`'s states, marks, note, words as text and reduced motion; the account map's Status column and filter by state; each of the [patterns](#patterns) here is the gallery's patterns page's, and its head, framed, hands the host its icon action and its status and is left empty; the entry grid's column types and their words, paths, CSV and pasted cells read as a spreadsheet writes them, exact sums, its table, names, blank rows, rows added and removed, the keyboard, cells checked as typed, a held submit, the server's messages by path, rules, a paste, the CSV dialog, the page's own table posting the same names without the kit, and its cards at a phone's width; the [search](#search) on `om-grid` (high-rate too), `om-pager` (rows all here, and a server's) and `om-entry-grid`, and `om-search`; [fields gated on a choice](#fields-gated-on-a-choice) on a radio, a select, a checkbox and a gated choice, neither required nor sent while hidden; the entry grid's `instrument` column (searched on the page's own origin, a few at a time, after a pause; chosen by keyboard or a click, the ID posted and the name shown; words not chosen holding the submit; Escape and emptying; IDs given looked up once each; IDs pasted; another origin, a failed search and no `src`); [facts](#facts) and the [next step](#next-step) patterns; and `meridian:open` (only framed, only to the host's learned origin, a plain click or Enter, the place's shape, a link with no `href` reached by the keyboard while framed) and the stand-in host opening its tab for it; and (0.13.0) `om-sidebar`'s groups as data, its current item by attribute, data and address (hash, query, `also`, the weak fragment), groups added with no change, collapsing remembered with storage refused, the drawer on a phone with focus back on Menu, and the icons; and (0.14.0) the picker's bring-in hook: candidates listed only with a hook, no record ID shown, a candidate brought in at `bring-in` or by `bringIn` before the picker has a value, a refusal said and announced, and a late answer ignored once cleared; and (0.15.0) the entry grid's bring-in: candidates asked and listed with no record ID, the submit held while one is brought in, the held ID posted and its name and ticker shown, a refusal the cell's problem, the property's hook, typing again abandoning it; and an instrument named by its name and ticker, never its ID; and (0.16.0) `om-live`'s cells: each value's texts, tone, source and age on the deployment's clock, counted on, stale past its ceiling, closed out of session and never stale, no stale limit declared, why with nothing to show and no figure left over, a key removed, and quote-to-screen and each row's redraws measured on `window.meridianLive`; and (0.18.0) [the session](#the-session): the touch, a POST with no body to `/.meridian/touch`, sent at once on becoming visible and then at the host's answered interval, nothing while hidden, a 503 tried again after its `Retry-After`; on the host's marked 401 a page on its own leaves for its own address and a framed one never navigates, told once; `om-live` keeping what it shows and reading no more; the instrument search and bring-in telling the page |
 | `make bench` | The high-rate grid's budget, the account map's at 2,000 and 1,500 accounts, and the entry grid's (typing a number into 1,000 rows, and a cell's message coming and going in 50, every rule run on each key) with its checks in a real page (script off, the page's own table posts; with script, checked as typed, a held submit, the server's messages, a paste, rows added and removed, the post by path; at 390px cards, 44px targets and nothing sideways, light and dark), in a real browser: headless Chromium, driven by Playwright (the image and `playwright-core` pinned together, in `Dockerfile.check` and `package-lock.json`). It prints what it measured, to `.bench.log` too, and fails when a budget is not held. A frame time is wall-clock time, so a busy machine adds to it: a held scenario over its budget is run again, up to five runs, and judged by the least each frame took in any run (each run takes the same steps, so a frame the kit makes slow is slow in every one); every run's p95 is printed, and a run under budget the first time is not run again. Every budget is 16.7 ms a frame, but three on GitHub's hosted runners, measured there: the map's page a frame and filters (45 ms) and typing into the entry grid's 1,000 rows (22 ms) |
 | `make fit` | [One screen](#one-screen): every gallery page, each tab, on its own and framed by the stand-in host, at 1440×900 and 390×844, in the bench's browser; and a one-line row's detail opening on a click on its row, over a page that still fits, closing on Escape, opening with script off; a pager turning its pages; and a search narrowing the orders' grid, the accounts' pager and the quotes' high-rate grid, a server's search asked, and a gated field appearing for its choice, each page still fitting, at both sizes; and (0.12.0) an entry grid's instrument column searching the page's own server and posting the ID chosen, on its own and framed by the stand-in host, its matches within the screen, facts one line a row, a next step opening the host's tab from the framed page and staying words on its own, and Prepare posting the act's form with `prepare=1` (its submit without), on its own and framed; and (0.13.0) the sidebar at 1280, 582 and 375 px, light and dark: nothing sideways, the page fitting, one item `aria-current` by hash, by query and on a Manage page by its attribute (its own tabs kept, one sidebar), on a desktop the tab order and focus rings and collapsing by the keyboard remembered across a reload, below 768 px Menu opening the drawer with focus on the current item, Tab never reaching the page under it, Escape closing it with focus back on Menu. To `.fit.log` too |
 | `make shots` | `make fit`, with a screenshot of each page, size and tab, to `SHOTS=<dir>` (default `.shots/`) |
