@@ -129,6 +129,8 @@ test("a navigation inside the frame that drops the query keeps the tab's theme",
 test("the components load from the kit's base unless the page says not to", () => {
   const win = new Window({ url: "https://plugin.example/admin", settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true } });
   Object.defineProperty(win.document, "currentScript", { value: { src: `${KIT}meridian.js`, hasAttribute: () => false }, configurable: true });
+  // The session's touch is not under test here: never answered (a failed one would be sent again).
+  win.fetch = () => new Promise(() => {});
   new Function("window", SOURCE)(win);
   const s = win.document.querySelector('script[type="module"]');
   assert.equal(s.getAttribute("src"), `${KIT}components/index.js`);

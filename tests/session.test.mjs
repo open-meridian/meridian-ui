@@ -162,6 +162,33 @@ test("a host that cannot be reached is tried again at the last interval it gave"
   assert.equal(p.sent.length, 3);
 });
 
+test("before the host's first answer, a 503 without Retry-After is tried again at five minutes, and then the answer's interval", async () => {
+  const answers = [status(503), ok(60000)];
+  const p = page({ answer: (n) => answers[n - 1] || ok(60000) });
+  await p.pass(299999);
+  assert.equal(p.sent.length, 1, "nothing before five minutes");
+  await p.pass(1);
+  assert.equal(p.sent.length, 2, "a second touch");
+  assert.equal(p.sent[1].at, 300000);
+  await p.pass(60000);
+  assert.equal(p.sent.length, 3, "then the host's interval");
+  assert.equal(p.sent[2].at, 360000);
+  assert.deepEqual(p.left, []);
+});
+
+test("before the host's first answer, a host that cannot be reached is tried again at five minutes, and then the answer's interval", async () => {
+  const answers = [new Error("network"), ok(60000)];
+  const p = page({ answer: (n) => answers[n - 1] || ok(60000) });
+  await p.pass(299999);
+  assert.equal(p.sent.length, 1, "nothing before five minutes");
+  await p.pass(1);
+  assert.equal(p.sent.length, 2, "a second touch");
+  assert.equal(p.sent[1].at, 300000);
+  await p.pass(60000);
+  assert.equal(p.sent.length, 3, "then the host's interval");
+  assert.equal(p.sent[2].at, 360000);
+});
+
 test("a host without the route, or a refusal, stops the touches until the page is next shown", async () => {
   for (const r of [status(404), status(403), status(401)]) {
     const p = page({ answer: () => r.clone() });

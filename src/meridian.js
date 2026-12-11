@@ -549,10 +549,11 @@
   // host's touch route, /.meridian/touch (beside the kit's own
   // /.meridian/ui/<version>/), at once on becoming visible and then when the
   // answer says, { "again_in_ms": <ms> }; while hidden it sends nothing. The
-  // kit holds no interval of its own: the host's answer is the only one.
-  // A 503 is tried again after its Retry-After; anything else the route
-  // answers (a host without it, a refusal) stops the touches until the page
-  // is next shown.
+  // host's answer is the interval. A 503 is tried again after its
+  // Retry-After; a 5xx without one, or a host that cannot be reached, at the
+  // last interval the host gave, or five minutes before its first answer.
+  // Anything else the route answers (a host without it, a refusal) stops the
+  // touches until the page is next shown.
   //
   // A session that has ended is answered with the host's marked 401 (the
   // header Meridian-Session-Ended: true), to the touch and to any of the
@@ -568,7 +569,9 @@
   var AGAIN_MOST = 86400000;
   var touchTimer = null;
   var touching = false;
-  var again = null; // the host's last interval, in ms
+  // The host's last interval, in ms; until its first answer, five minutes
+  // (core's interval today), so a touch that fails before then is sent again.
+  var again = 300000;
   var sessionOver = false;
 
   function shown() {

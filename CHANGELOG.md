@@ -4,6 +4,13 @@ What each release of the kit adds. A 0.x release only adds: nothing is
 removed or renamed. Releases before 0.13.0 are described in the README's
 opening and in each release's commit ("Kit 0.12.0: …").
 
+## 0.18.1
+
+- A touch that fails before the host's first answer (a `5xx` without
+  `Retry-After`, or a host that cannot be reached) is sent again at five
+  minutes, then at the interval the host answers; before, the touches
+  stopped until the page was next shown.
+
 ## 0.18.0
 
 A page the person can see keeps their session alive; a page whose session
